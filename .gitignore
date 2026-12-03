@@ -1,0 +1,26 @@
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Raw data and downloaded datasets
+data/raw/
+data/processed/
+datasets/
+downloads/
+
+# Generated outputs
+outputs/
+results/
+artifacts/

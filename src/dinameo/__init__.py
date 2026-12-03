@@ -1,0 +1,1 @@
+"""Dinameo project package."""
