@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "dinameo"
+name = "surface-defect-cv"
 version = "0.1.0"
 description = "Classical computer vision for surface-defect detection and localization under changing illumination"
 readme = "README.md"
@@ -14,7 +14,8 @@ dependencies = [
 ]
 
 [project.scripts]
-dinameo = "dinameo.cli:main"
+surface-defect-cv = "surface_defect_cv.cli:main"
+dinameo = "surface_defect_cv.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

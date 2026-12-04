@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
-from dinameo import ablation, eval as eval_mod
+from surface_defect_cv import ablation, eval as eval_mod
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MANIFEST = REPO_ROOT / "data" / "real_subset" / "manifest.json"
@@ -407,7 +407,7 @@ def _build_synthetic_9cases_contact_sheet(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Generate Dinameo docs/assets verification images.")
+    parser = argparse.ArgumentParser(description="Generate surface-defect-cv docs/assets verification images.")
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--assets-dir", type=Path, default=DEFAULT_ASSETS_DIR)
     args = parser.parse_args(argv)

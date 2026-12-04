@@ -1,4 +1,4 @@
-"""Unit and integration tests for Dinameo quantitative evaluation harness (src/dinameo/eval.py)."""
+"""Unit and integration tests for surface-defect-cv quantitative evaluation harness (src/surface_defect_cv/eval.py)."""
 
 from __future__ import annotations
 
@@ -13,8 +13,8 @@ import cv2
 import numpy as np
 import pytest
 
-from dinameo import cli
-from dinameo import eval as eval_mod
+from surface_defect_cv import cli
+from surface_defect_cv import eval as eval_mod
 
 
 def _write_png(path: Path, array: np.ndarray) -> None:
@@ -301,24 +301,24 @@ def test_segment_defects_delegates_to_cli_segment_defects_when_present(
 def test_discover_ablation_segmenters_optional_and_mocked(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Ensure absence of dinameo.ablation does not raise
-    monkeypatch.setitem(sys.modules, "dinameo.ablation", None)
+    # Ensure absence of surface_defect_cv.ablation does not raise
+    monkeypatch.setitem(sys.modules, "surface_defect_cv.ablation", None)
     assert eval_mod.discover_ablation_segmenters() == []
 
-    # Inject a fake dinameo.ablation module to verify multi-config discovery
-    fake_ablation = types.ModuleType("dinameo.ablation")
+    # Inject a fake surface_defect_cv.ablation module to verify multi-config discovery
+    fake_ablation = types.ModuleType("surface_defect_cv.ablation")
     fake_ablation.ABLATION_CONFIGS = {  # type: ignore[attr-defined]
         "ablation_zero": lambda img: np.zeros(img.shape[:2], dtype=np.uint8),
         "ablation_center": lambda img: np.pad(
             np.full((img.shape[0] - 4, img.shape[1] - 4), 255, dtype=np.uint8), 2
         ),
     }
-    monkeypatch.setitem(sys.modules, "dinameo.ablation", fake_ablation)
+    monkeypatch.setitem(sys.modules, "surface_defect_cv.ablation", fake_ablation)
     specs = eval_mod.discover_ablation_segmenters()
     assert [s.name for s in specs] == ["ablation_zero", "ablation_center"]
 
     # Also verify config-object + run_pipeline(image, config) discovery pattern
-    fake_ablation2 = types.ModuleType("dinameo.ablation")
+    fake_ablation2 = types.ModuleType("surface_defect_cv.ablation")
     fake_ablation2.ABLATION_PRESETS = {  # type: ignore[attr-defined]
         "preset_a": {"thresh": 50},
         "preset_b": {"thresh": 200},
@@ -326,7 +326,7 @@ def test_discover_ablation_segmenters_optional_and_mocked(
     fake_ablation2.run_pipeline = (  # type: ignore[attr-defined]
         lambda img, cfg: np.where(img[:, :, 0] < cfg["thresh"], np.uint8(255), np.uint8(0))
     )
-    monkeypatch.setitem(sys.modules, "dinameo.ablation", fake_ablation2)
+    monkeypatch.setitem(sys.modules, "surface_defect_cv.ablation", fake_ablation2)
     specs2 = eval_mod.discover_ablation_segmenters()
     assert [s.name for s in specs2] == ["preset_a", "preset_b"]
     test_img = np.full((16, 16, 3), 100, dtype=np.uint8)
@@ -521,7 +521,7 @@ def test_evaluate_dataset_micro_macro_good_alarms_and_outputs(tmp_path: Path) ->
     assert decoded_sheet.shape[1] == 1010
 
 
-def test_cli_python_m_dinameo_eval_and_error_exit_code(tmp_path: Path) -> None:
+def test_cli_python_m_surface_defect_cv_eval_and_error_exit_code(tmp_path: Path) -> None:
     ds_root = _make_synthetic_dataset(tmp_path / "cli_ds")
     out_dir = tmp_path / "cli_outputs"
 
@@ -543,13 +543,13 @@ def test_cli_python_m_dinameo_eval_and_error_exit_code(tmp_path: Path) -> None:
     assert (out_dir / "eval_report.md").is_file()
     assert (out_dir / "contact_sheet.png").is_file()
 
-    # Subprocess execution via `python -m dinameo.eval`
+    # Subprocess execution via `python -m surface_defect_cv.eval`
     sub_out = tmp_path / "sub_outputs"
     proc = subprocess.run(
         [
             sys.executable,
             "-m",
-            "dinameo.eval",
+            "surface_defect_cv.eval",
             "--dataset",
             str(ds_root),
             "--output-dir",
@@ -661,7 +661,7 @@ def test_cli_segment_defects_rejects_non_uint8_dtypes(bad_dtype: object) -> None
         cli.segment_defects(arr_3d)
 
 
-def test_cli_python_m_dinameo_cli_entrypoint(tmp_path: Path) -> None:
+def test_cli_python_m_surface_defect_cv_cli_entrypoint(tmp_path: Path) -> None:
     ds_root = _make_synthetic_dataset(tmp_path / "cli_main_ds")
     sample_img = ds_root / "defective" / "images" / "sample_01.png"
     out_dir = tmp_path / "cli_main_out"
@@ -670,7 +670,7 @@ def test_cli_python_m_dinameo_cli_entrypoint(tmp_path: Path) -> None:
         [
             sys.executable,
             "-m",
-            "dinameo.cli",
+            "surface_defect_cv.cli",
             str(sample_img),
             "--output-dir",
             str(out_dir),
@@ -687,7 +687,7 @@ def test_cli_python_m_dinameo_cli_entrypoint(tmp_path: Path) -> None:
         [
             sys.executable,
             "-m",
-            "dinameo.cli",
+            "surface_defect_cv.cli",
             str(tmp_path / "missing.png"),
             "--output-dir",
             str(out_dir),
@@ -729,3 +729,35 @@ def test_bundled_real_subset_integrity_and_license() -> None:
     for path in subset_root.rglob("*"):
         if path.is_file() and "eval_outputs" not in path.parts:
             assert path.stat().st_size < max_bytes
+
+
+def test_backward_compatible_dinameo_shims_and_entrypoints(tmp_path: Path) -> None:
+    import dinameo
+    import dinameo.cli as legacy_cli
+    import dinameo.eval as legacy_eval
+    import surface_defect_cv
+
+    assert dinameo.__version__ == surface_defect_cv.__version__
+    assert legacy_cli.segment_defects is cli.segment_defects
+    assert legacy_eval.evaluate_dataset is eval_mod.evaluate_dataset
+
+    for mod_name in ("surface_defect_cv.cli", "surface_defect_cv.eval", "dinameo.cli", "dinameo.eval"):
+        proc = subprocess.run(
+            [sys.executable, "-m", mod_name, "--help"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert proc.returncode == 0, proc.stderr
+
+    ds_root = _make_synthetic_dataset(tmp_path / "shim_ds")
+    sample_img = ds_root / "defective" / "images" / "sample_01.png"
+    shim_out = tmp_path / "shim_out"
+    cli_proc = subprocess.run(
+        [sys.executable, "-m", "dinameo.cli", str(sample_img), "--output-dir", str(shim_out)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert cli_proc.returncode == 0, cli_proc.stderr
+    assert (shim_out / "sample_01_mask.png").is_file()
