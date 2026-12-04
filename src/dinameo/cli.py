@@ -57,7 +57,6 @@ def _write_and_publish(mask: np.ndarray, overlay: np.ndarray,
                        mask_path: Path, overlay_path: Path) -> None:
     """Stage PNGs, then publish without replacing existing paths."""
     staged: list[tuple[Path, Path]] = []
-    published: list[tuple[Path, tuple[int, int]]] = []
     try:
         for image, destination in ((mask, mask_path), (overlay, overlay_path)):
             ok, encoded = cv2.imencode(".png", image)
@@ -71,27 +70,14 @@ def _write_and_publish(mask: np.ndarray, overlay: np.ndarray,
             with os.fdopen(descriptor, "wb") as stream:
                 stream.write(encoded.tobytes())
 
-        for temporary, destination in staged:
-            temp_stat = temporary.stat()
-            os.link(temporary, destination)
-            published.append((destination, (temp_stat.st_dev, temp_stat.st_ino)))
-    except BaseException as publication_error:
-        rollback_errors: list[str] = []
-        for destination, identity in reversed(published):
-            try:
-                current = destination.stat()
-                if (current.st_dev, current.st_ino) == identity:
-                    destination.unlink()
-            except FileNotFoundError:
-                pass
-            except OSError as rollback_error:
-                rollback_errors.append(f"{destination}: {rollback_error}")
-        if rollback_errors:
-            details = "; ".join(rollback_errors)
+        try:
+            for temporary, destination in staged:
+                os.link(temporary, destination)
+        except OSError as publication_error:
             raise OSError(
-                f"publication failed ({publication_error}); rollback also failed: {details}"
+                "output publication failed; one or more outputs may already have "
+                f"been published: {publication_error}"
             ) from publication_error
-        raise
     finally:
         for temporary, _ in staged:
             try:

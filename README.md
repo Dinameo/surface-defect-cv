@@ -26,7 +26,7 @@ dinameo product.png --polarity bright --block-size 41 --offset 4 --kernel-size 5
 - `--kernel-size`: positive odd morphology kernel size no larger than the image's shorter side (default 3).
 - `--output-dir`: output directory (default `outputs`).
 
-For an input named `product.png`, the command writes `product_mask.png`, a single-channel binary mask with values 0 and 255, and `product_overlay.png`, the original color image with selected pixels highlighted in green. Existing outputs are not overwritten: each file is published with a no-replace hard link, and ordinary publication failures trigger rollback of files created by that command. The pair is not published atomically; process termination between the two links, or a rollback unlink failure, can leave one output behind. The source image is never used as an output path.
+For an input named `product.png`, the command writes `product_mask.png`, a single-channel binary mask with values 0 and 255, and `product_overlay.png`, the original color image with selected pixels highlighted in green. Both files are staged before publication. Existing outputs are not replaced: each staged file is published with a no-replace hard link. The pair is not published atomically, and a failed second link or process termination between links can leave one output behind. The source image is never used as an output path.
 
 ## Limits
 
