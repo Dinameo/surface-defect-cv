@@ -57,6 +57,7 @@ def _write_and_publish(mask: np.ndarray, overlay: np.ndarray,
                        mask_path: Path, overlay_path: Path) -> None:
     """Stage PNGs, then publish without replacing existing paths."""
     staged: list[tuple[Path, Path]] = []
+    operation_error: BaseException | None = None
     try:
         for image, destination in ((mask, mask_path), (overlay, overlay_path)):
             ok, encoded = cv2.imencode(".png", image)
@@ -78,12 +79,27 @@ def _write_and_publish(mask: np.ndarray, overlay: np.ndarray,
                 "output publication failed; one or more outputs may already have "
                 f"been published: {publication_error}"
             ) from publication_error
-    finally:
-        for temporary, _ in staged:
-            try:
-                temporary.unlink()
-            except FileNotFoundError:
-                pass
+    except BaseException as exc:
+        operation_error = exc
+
+    cleanup_errors: list[str] = []
+    for temporary, _ in staged:
+        try:
+            temporary.unlink()
+        except FileNotFoundError:
+            pass
+        except OSError as exc:
+            cleanup_errors.append(f"{temporary}: {exc}")
+
+    if operation_error is not None:
+        if cleanup_errors:
+            raise OSError(
+                f"{operation_error}; staged temporary-file cleanup also failed: "
+                + "; ".join(cleanup_errors)
+            ) from operation_error
+        raise operation_error
+    if cleanup_errors:
+        raise OSError("staged temporary-file cleanup failed: " + "; ".join(cleanup_errors))
 
 
 def process_image(image_path: Path, output_dir: Path, block_size: int = 31,
