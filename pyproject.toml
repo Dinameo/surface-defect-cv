@@ -13,5 +13,8 @@ dependencies = [
     "opencv-python",
 ]
 
+[project.scripts]
+dinameo = "dinameo.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
