@@ -75,7 +75,8 @@ def _write_and_publish(mask: np.ndarray, overlay: np.ndarray,
             temp_stat = temporary.stat()
             os.link(temporary, destination)
             published.append((destination, (temp_stat.st_dev, temp_stat.st_ino)))
-    except BaseException:
+    except BaseException as publication_error:
+        rollback_errors: list[str] = []
         for destination, identity in reversed(published):
             try:
                 current = destination.stat()
@@ -83,6 +84,13 @@ def _write_and_publish(mask: np.ndarray, overlay: np.ndarray,
                     destination.unlink()
             except FileNotFoundError:
                 pass
+            except OSError as rollback_error:
+                rollback_errors.append(f"{destination}: {rollback_error}")
+        if rollback_errors:
+            details = "; ".join(rollback_errors)
+            raise OSError(
+                f"publication failed ({publication_error}); rollback also failed: {details}"
+            ) from publication_error
         raise
     finally:
         for temporary, _ in staged:
