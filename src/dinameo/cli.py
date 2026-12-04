@@ -102,15 +102,21 @@ def _write_and_publish(mask: np.ndarray, overlay: np.ndarray,
         raise OSError("staged temporary-file cleanup failed: " + "; ".join(cleanup_errors))
 
 
-def process_image(image_path: Path, output_dir: Path, block_size: int = 31,
-                  offset: float = 5.0, kernel_size: int = 3,
-                  polarity: str = "dark") -> tuple[Path, Path]:
-    source = image_path.expanduser().resolve()
-    output = output_dir.expanduser().resolve()
-    image = cv2.imread(str(source), cv2.IMREAD_COLOR)
-    if image is None:
-        raise ValueError(f"cannot read image: {source}")
-    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+def segment_defects(image: np.ndarray, block_size: int = 31,
+                    offset: float = 5.0, kernel_size: int = 3,
+                    polarity: str = "dark") -> np.ndarray:
+    """Segment local intensity deviations in a 2D grayscale or 3D BGR uint8 image."""
+    if not isinstance(image, np.ndarray) or image.size == 0:
+        raise ValueError("image must be a non-empty numpy array")
+    if image.dtype != np.uint8:
+        raise ValueError("Input image must have dtype uint8.")
+    if image.ndim == 3 and image.shape[2] == 3:
+        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    elif image.ndim == 2:
+        gray = image
+    else:
+        raise ValueError("image must be 2D grayscale or 3D BGR")
+
     if block_size < 3 or block_size % 2 == 0 or block_size > min(gray.shape):
         raise ValueError("--block-size must be odd, at least 3, and no larger than the image's shorter side")
     if kernel_size < 1 or kernel_size % 2 == 0:
@@ -134,6 +140,24 @@ def process_image(image_path: Path, output_dir: Path, block_size: int = 31,
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kernel_size, kernel_size))
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
     mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
+    return mask
+
+
+def process_image(image_path: Path, output_dir: Path, block_size: int = 31,
+                  offset: float = 5.0, kernel_size: int = 3,
+                  polarity: str = "dark") -> tuple[Path, Path]:
+    source = image_path.expanduser().resolve()
+    output = output_dir.expanduser().resolve()
+    image = cv2.imread(str(source), cv2.IMREAD_COLOR)
+    if image is None:
+        raise ValueError(f"cannot read image: {source}")
+    mask = segment_defects(
+        image,
+        block_size=block_size,
+        offset=offset,
+        kernel_size=kernel_size,
+        polarity=polarity,
+    )
 
     output.mkdir(parents=True, exist_ok=True)
     mask_path = output / f"{source.stem}_mask.png"
@@ -166,3 +190,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Mask: {mask}")
     print(f"Overlay: {overlay}")
     return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
