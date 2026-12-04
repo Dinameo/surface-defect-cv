@@ -646,3 +646,54 @@ def test_real_integration_cli_segment_defects_and_ablation_presets(tmp_path: Pat
     assert lhg["num_defective"] == 2
     assert lhg["num_good"] == 2
     assert lhg["params"]["illumination_params"]["gamma_pair"] == [0.5, 2.0]
+
+
+@pytest.mark.parametrize(
+    "bad_dtype",
+    [np.float32, np.float64, np.uint16, np.int32, np.bool_],
+)
+def test_cli_segment_defects_rejects_non_uint8_dtypes(bad_dtype: object) -> None:
+    arr_2d = np.zeros((32, 32), dtype=bad_dtype)  # type: ignore[call-overload]
+    arr_3d = np.zeros((32, 32, 3), dtype=bad_dtype)  # type: ignore[call-overload]
+    with pytest.raises(ValueError, match="Input image must have dtype uint8\\."):
+        cli.segment_defects(arr_2d)
+    with pytest.raises(ValueError, match="Input image must have dtype uint8\\."):
+        cli.segment_defects(arr_3d)
+
+
+def test_cli_python_m_dinameo_cli_entrypoint(tmp_path: Path) -> None:
+    ds_root = _make_synthetic_dataset(tmp_path / "cli_main_ds")
+    sample_img = ds_root / "defective" / "images" / "sample_01.png"
+    out_dir = tmp_path / "cli_main_out"
+
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "dinameo.cli",
+            str(sample_img),
+            "--output-dir",
+            str(out_dir),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert (out_dir / "sample_01_mask.png").is_file()
+    assert (out_dir / "sample_01_overlay.png").is_file()
+
+    bad_proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "dinameo.cli",
+            str(tmp_path / "missing.png"),
+            "--output-dir",
+            str(out_dir),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert bad_proc.returncode == 2

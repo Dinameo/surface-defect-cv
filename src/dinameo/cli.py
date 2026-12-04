@@ -108,10 +108,12 @@ def segment_defects(image: np.ndarray, block_size: int = 31,
     """Segment local intensity deviations in a 2D grayscale or 3D BGR uint8 image."""
     if not isinstance(image, np.ndarray) or image.size == 0:
         raise ValueError("image must be a non-empty numpy array")
+    if image.dtype != np.uint8:
+        raise ValueError("Input image must have dtype uint8.")
     if image.ndim == 3 and image.shape[2] == 3:
         gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     elif image.ndim == 2:
-        gray = image if image.dtype == np.uint8 else image.astype(np.uint8)
+        gray = image
     else:
         raise ValueError("image must be 2D grayscale or 3D BGR")
 
@@ -188,3 +190,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Mask: {mask}")
     print(f"Overlay: {overlay}")
     return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
