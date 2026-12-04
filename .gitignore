@@ -15,10 +15,9 @@ __pycache__/
 *.pem
 *.key
 
-# Raw data and downloaded datasets
+# Raw data and downloaded archives (keep licensed data/real_subset tracked)
 data/raw/
 data/processed/
-data/real_subset/
 datasets/
 downloads/
 

@@ -13,7 +13,7 @@ from PIL import Image
 from dinameo import ablation, eval as eval_mod
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_MANIFEST = Path(r"C:\Users\nhan\Documents\Dinameo\data\real_subset\manifest.json")
+DEFAULT_MANIFEST = REPO_ROOT / "data" / "real_subset" / "manifest.json"
 DEFAULT_ASSETS_DIR = REPO_ROOT / "docs" / "assets"
 
 

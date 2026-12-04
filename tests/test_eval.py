@@ -697,3 +697,35 @@ def test_cli_python_m_dinameo_cli_entrypoint(tmp_path: Path) -> None:
         check=False,
     )
     assert bad_proc.returncode == 2
+
+
+def test_bundled_real_subset_integrity_and_license() -> None:
+    import hashlib
+
+    repo_root = Path(__file__).resolve().parents[1]
+    subset_root = repo_root / "data" / "real_subset"
+    license_file = subset_root / "DATASET_LICENSE.md"
+    manifest_file = subset_root / "manifest.json"
+
+    assert license_file.is_file()
+    assert manifest_file.is_file()
+    license_text = license_file.read_text(encoding="utf-8")
+    assert "CC BY-NC-SA 4.0" in license_text
+    assert "Tabernik2019JIM" in license_text
+
+    val_ds = eval_mod.load_dataset_from_manifest(manifest_file, split="val", mask_mode="strict")
+    test_ds = eval_mod.load_dataset_from_manifest(manifest_file, split="test", mask_mode="strict")
+    assert len(val_ds.defective_samples) == 12
+    assert len(val_ds.good_samples) == 12
+    assert len(test_ds.defective_samples) == 12
+    assert len(test_ds.good_samples) == 12
+
+    all_samples = val_ds.samples + test_ds.samples
+    assert len(all_samples) == 48
+    file_shas = {hashlib.sha256(s.image_path.read_bytes()).hexdigest() for s in all_samples}
+    assert len(file_shas) == 48
+
+    max_bytes = 100 * 1024 * 1024
+    for path in subset_root.rglob("*"):
+        if path.is_file() and "eval_outputs" not in path.parts:
+            assert path.stat().st_size < max_bytes

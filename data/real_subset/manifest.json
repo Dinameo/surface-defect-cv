@@ -1,0 +1,619 @@
+{
+  "dataset_name": "KolektorSDD (Kolektor Surface-Defect Dataset) — Dinameo Real Industrial Subset",
+  "version": "1.1.0",
+  "created_date": "2026-12-04",
+  "source": {
+    "official_page_url": "https://www.vicos.si/resources/kolektorsdd/",
+    "download_url": "https://go.vicos.si/kolektorsdd",
+    "resolved_archive_url": "https://data.vicos.si/datasets/KSDD/KolektorSDD.zip",
+    "archive_filename": "KolektorSDD.zip",
+    "archive_size_bytes": 101831129,
+    "archive_size_mib": 97.11,
+    "archive_sha256": "65dc621693418585de9c4467d1340ea7958a6181816f0dc2883a1e8b61f9d4dc",
+    "license": "CC BY-NC-SA 4.0",
+    "license_name": "Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International",
+    "license_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "provider": "Visual Cognitive Systems Laboratory (ViCoS Lab), University of Ljubljana & Kolektor Group d.o.o.",
+    "citation_doi": "10.1007/s10845-019-01476-x"
+  },
+  "normalization": {
+    "image_format": "PNG (lossless 8-bit RGB converted from source industrial grayscale JPEG)",
+    "mask_format": "PNG (lossless single-channel 8-bit binary L, background=0, defect=255)",
+    "split_strategy": "Group-disjoint & byte-deduplicated by physical commutator ID (val: kos01..kos24; test: kos25, kos27..kos33, kos35..kos50; kos26 & kos34 excluded due to upstream ViCoS byte-level duplicates of kos01 & kos27)",
+    "deduplication_note": "In ViCoS KolektorSDD.zip, kos26/Part5.jpg is byte-for-byte identical to kos01/Part5.jpg (causing val-test leakage) and kos34/Part0.jpg is byte-for-byte identical to kos27/Part0.jpg (internal test duplicate). Both were removed from test/defective and replaced with independent defective commutators kos49/Part2.jpg and kos50/Part4.jpg."
+  },
+  "statistics": {
+    "total_images": 48,
+    "total_defective_images": 24,
+    "total_defective_masks": 24,
+    "total_good_images": 24,
+    "mask_unique_values": [
+      0,
+      255
+    ],
+    "val": {
+      "total_images": 24,
+      "defective_images": 12,
+      "defective_masks": 12,
+      "good_images": 12,
+      "commutator_ids": [
+        "kos01",
+        "kos02",
+        "kos03",
+        "kos04",
+        "kos05",
+        "kos06",
+        "kos07",
+        "kos08",
+        "kos09",
+        "kos10",
+        "kos11",
+        "kos12",
+        "kos13",
+        "kos14",
+        "kos15",
+        "kos16",
+        "kos17",
+        "kos18",
+        "kos19",
+        "kos20",
+        "kos21",
+        "kos22",
+        "kos23",
+        "kos24"
+      ],
+      "width_px": {
+        "min": 500,
+        "max": 500
+      },
+      "height_px": {
+        "min": 1247,
+        "max": 1282
+      },
+      "defect_pixels": {
+        "min": 790,
+        "max": 3402,
+        "total": 20804
+      }
+    },
+    "test": {
+      "total_images": 24,
+      "defective_images": 12,
+      "defective_masks": 12,
+      "good_images": 12,
+      "commutator_ids": [
+        "kos25",
+        "kos27",
+        "kos28",
+        "kos29",
+        "kos30",
+        "kos31",
+        "kos32",
+        "kos33",
+        "kos35",
+        "kos36",
+        "kos49",
+        "kos50",
+        "kos37",
+        "kos38",
+        "kos39",
+        "kos40",
+        "kos41",
+        "kos42",
+        "kos43",
+        "kos44",
+        "kos45",
+        "kos46",
+        "kos47",
+        "kos48"
+      ],
+      "width_px": {
+        "min": 500,
+        "max": 500
+      },
+      "height_px": {
+        "min": 1240,
+        "max": 1275
+      },
+      "defect_pixels": {
+        "min": 2070,
+        "max": 5017,
+        "total": 45229
+      }
+    }
+  },
+  "splits": {
+    "val": {
+      "defective": [
+        {
+          "id": "kos01_Part5",
+          "commutator_id": "kos01",
+          "image": "val/defective/images/kos01_Part5.png",
+          "mask": "val/defective/masks/kos01_Part5.png",
+          "original_image": "kos01/Part5.jpg",
+          "original_mask": "kos01/Part5_label.bmp",
+          "width": 500,
+          "height": 1270,
+          "defect_pixels": 1143,
+          "defect_area_ratio": 0.0018
+        },
+        {
+          "id": "kos02_Part6",
+          "commutator_id": "kos02",
+          "image": "val/defective/images/kos02_Part6.png",
+          "mask": "val/defective/masks/kos02_Part6.png",
+          "original_image": "kos02/Part6.jpg",
+          "original_mask": "kos02/Part6_label.bmp",
+          "width": 500,
+          "height": 1260,
+          "defect_pixels": 829,
+          "defect_area_ratio": 0.001316
+        },
+        {
+          "id": "kos03_Part2",
+          "commutator_id": "kos03",
+          "image": "val/defective/images/kos03_Part2.png",
+          "mask": "val/defective/masks/kos03_Part2.png",
+          "original_image": "kos03/Part2.jpg",
+          "original_mask": "kos03/Part2_label.bmp",
+          "width": 500,
+          "height": 1260,
+          "defect_pixels": 1001,
+          "defect_area_ratio": 0.001589
+        },
+        {
+          "id": "kos04_Part3",
+          "commutator_id": "kos04",
+          "image": "val/defective/images/kos04_Part3.png",
+          "mask": "val/defective/masks/kos04_Part3.png",
+          "original_image": "kos04/Part3.jpg",
+          "original_mask": "kos04/Part3_label.bmp",
+          "width": 500,
+          "height": 1281,
+          "defect_pixels": 790,
+          "defect_area_ratio": 0.001233
+        },
+        {
+          "id": "kos05_Part5",
+          "commutator_id": "kos05",
+          "image": "val/defective/images/kos05_Part5.png",
+          "mask": "val/defective/masks/kos05_Part5.png",
+          "original_image": "kos05/Part5.jpg",
+          "original_mask": "kos05/Part5_label.bmp",
+          "width": 500,
+          "height": 1270,
+          "defect_pixels": 1350,
+          "defect_area_ratio": 0.002126
+        },
+        {
+          "id": "kos06_Part7",
+          "commutator_id": "kos06",
+          "image": "val/defective/images/kos06_Part7.png",
+          "mask": "val/defective/masks/kos06_Part7.png",
+          "original_image": "kos06/Part7.jpg",
+          "original_mask": "kos06/Part7_label.bmp",
+          "width": 500,
+          "height": 1261,
+          "defect_pixels": 2908,
+          "defect_area_ratio": 0.004612
+        },
+        {
+          "id": "kos07_Part1",
+          "commutator_id": "kos07",
+          "image": "val/defective/images/kos07_Part1.png",
+          "mask": "val/defective/masks/kos07_Part1.png",
+          "original_image": "kos07/Part1.jpg",
+          "original_mask": "kos07/Part1_label.bmp",
+          "width": 500,
+          "height": 1274,
+          "defect_pixels": 2340,
+          "defect_area_ratio": 0.003673
+        },
+        {
+          "id": "kos08_Part2",
+          "commutator_id": "kos08",
+          "image": "val/defective/images/kos08_Part2.png",
+          "mask": "val/defective/masks/kos08_Part2.png",
+          "original_image": "kos08/Part2.jpg",
+          "original_mask": "kos08/Part2_label.bmp",
+          "width": 500,
+          "height": 1259,
+          "defect_pixels": 2663,
+          "defect_area_ratio": 0.00423
+        },
+        {
+          "id": "kos09_Part6",
+          "commutator_id": "kos09",
+          "image": "val/defective/images/kos09_Part6.png",
+          "mask": "val/defective/masks/kos09_Part6.png",
+          "original_image": "kos09/Part6.jpg",
+          "original_mask": "kos09/Part6_label.bmp",
+          "width": 500,
+          "height": 1248,
+          "defect_pixels": 1603,
+          "defect_area_ratio": 0.002569
+        },
+        {
+          "id": "kos10_Part3",
+          "commutator_id": "kos10",
+          "image": "val/defective/images/kos10_Part3.png",
+          "mask": "val/defective/masks/kos10_Part3.png",
+          "original_image": "kos10/Part3.jpg",
+          "original_mask": "kos10/Part3_label.bmp",
+          "width": 500,
+          "height": 1273,
+          "defect_pixels": 3402,
+          "defect_area_ratio": 0.005345
+        },
+        {
+          "id": "kos11_Part4",
+          "commutator_id": "kos11",
+          "image": "val/defective/images/kos11_Part4.png",
+          "mask": "val/defective/masks/kos11_Part4.png",
+          "original_image": "kos11/Part4.jpg",
+          "original_mask": "kos11/Part4_label.bmp",
+          "width": 500,
+          "height": 1281,
+          "defect_pixels": 1872,
+          "defect_area_ratio": 0.002923
+        },
+        {
+          "id": "kos12_Part5",
+          "commutator_id": "kos12",
+          "image": "val/defective/images/kos12_Part5.png",
+          "mask": "val/defective/masks/kos12_Part5.png",
+          "original_image": "kos12/Part5.jpg",
+          "original_mask": "kos12/Part5_label.bmp",
+          "width": 500,
+          "height": 1282,
+          "defect_pixels": 903,
+          "defect_area_ratio": 0.001409
+        }
+      ],
+      "good": [
+        {
+          "id": "kos13_Part0",
+          "commutator_id": "kos13",
+          "image": "val/good/images/kos13_Part0.png",
+          "original_image": "kos13/Part0.jpg",
+          "width": 500,
+          "height": 1247
+        },
+        {
+          "id": "kos14_Part0",
+          "commutator_id": "kos14",
+          "image": "val/good/images/kos14_Part0.png",
+          "original_image": "kos14/Part0.jpg",
+          "width": 500,
+          "height": 1267
+        },
+        {
+          "id": "kos15_Part0",
+          "commutator_id": "kos15",
+          "image": "val/good/images/kos15_Part0.png",
+          "original_image": "kos15/Part0.jpg",
+          "width": 500,
+          "height": 1257
+        },
+        {
+          "id": "kos16_Part0",
+          "commutator_id": "kos16",
+          "image": "val/good/images/kos16_Part0.png",
+          "original_image": "kos16/Part0.jpg",
+          "width": 500,
+          "height": 1256
+        },
+        {
+          "id": "kos17_Part0",
+          "commutator_id": "kos17",
+          "image": "val/good/images/kos17_Part0.png",
+          "original_image": "kos17/Part0.jpg",
+          "width": 500,
+          "height": 1270
+        },
+        {
+          "id": "kos18_Part0",
+          "commutator_id": "kos18",
+          "image": "val/good/images/kos18_Part0.png",
+          "original_image": "kos18/Part0.jpg",
+          "width": 500,
+          "height": 1269
+        },
+        {
+          "id": "kos19_Part0",
+          "commutator_id": "kos19",
+          "image": "val/good/images/kos19_Part0.png",
+          "original_image": "kos19/Part0.jpg",
+          "width": 500,
+          "height": 1262
+        },
+        {
+          "id": "kos20_Part0",
+          "commutator_id": "kos20",
+          "image": "val/good/images/kos20_Part0.png",
+          "original_image": "kos20/Part0.jpg",
+          "width": 500,
+          "height": 1259
+        },
+        {
+          "id": "kos21_Part0",
+          "commutator_id": "kos21",
+          "image": "val/good/images/kos21_Part0.png",
+          "original_image": "kos21/Part0.jpg",
+          "width": 500,
+          "height": 1282
+        },
+        {
+          "id": "kos22_Part0",
+          "commutator_id": "kos22",
+          "image": "val/good/images/kos22_Part0.png",
+          "original_image": "kos22/Part0.jpg",
+          "width": 500,
+          "height": 1267
+        },
+        {
+          "id": "kos23_Part0",
+          "commutator_id": "kos23",
+          "image": "val/good/images/kos23_Part0.png",
+          "original_image": "kos23/Part0.jpg",
+          "width": 500,
+          "height": 1256
+        },
+        {
+          "id": "kos24_Part0",
+          "commutator_id": "kos24",
+          "image": "val/good/images/kos24_Part0.png",
+          "original_image": "kos24/Part0.jpg",
+          "width": 500,
+          "height": 1256
+        }
+      ]
+    },
+    "test": {
+      "defective": [
+        {
+          "id": "kos25_Part4",
+          "commutator_id": "kos25",
+          "image": "test/defective/images/kos25_Part4.png",
+          "mask": "test/defective/masks/kos25_Part4.png",
+          "original_image": "kos25/Part4.jpg",
+          "original_mask": "kos25/Part4_label.bmp",
+          "width": 500,
+          "height": 1263,
+          "defect_pixels": 2681,
+          "defect_area_ratio": 0.004245
+        },
+        {
+          "id": "kos27_Part0",
+          "commutator_id": "kos27",
+          "image": "test/defective/images/kos27_Part0.png",
+          "mask": "test/defective/masks/kos27_Part0.png",
+          "original_image": "kos27/Part0.jpg",
+          "original_mask": "kos27/Part0_label.bmp",
+          "width": 500,
+          "height": 1254,
+          "defect_pixels": 4087,
+          "defect_area_ratio": 0.006518
+        },
+        {
+          "id": "kos28_Part3",
+          "commutator_id": "kos28",
+          "image": "test/defective/images/kos28_Part3.png",
+          "mask": "test/defective/masks/kos28_Part3.png",
+          "original_image": "kos28/Part3.jpg",
+          "original_mask": "kos28/Part3_label.bmp",
+          "width": 500,
+          "height": 1241,
+          "defect_pixels": 4505,
+          "defect_area_ratio": 0.00726
+        },
+        {
+          "id": "kos29_Part0",
+          "commutator_id": "kos29",
+          "image": "test/defective/images/kos29_Part0.png",
+          "mask": "test/defective/masks/kos29_Part0.png",
+          "original_image": "kos29/Part0.jpg",
+          "original_mask": "kos29/Part0_label.bmp",
+          "width": 500,
+          "height": 1255,
+          "defect_pixels": 4489,
+          "defect_area_ratio": 0.007154
+        },
+        {
+          "id": "kos30_Part0",
+          "commutator_id": "kos30",
+          "image": "test/defective/images/kos30_Part0.png",
+          "mask": "test/defective/masks/kos30_Part0.png",
+          "original_image": "kos30/Part0.jpg",
+          "original_mask": "kos30/Part0_label.bmp",
+          "width": 500,
+          "height": 1251,
+          "defect_pixels": 3332,
+          "defect_area_ratio": 0.005327
+        },
+        {
+          "id": "kos31_Part1",
+          "commutator_id": "kos31",
+          "image": "test/defective/images/kos31_Part1.png",
+          "mask": "test/defective/masks/kos31_Part1.png",
+          "original_image": "kos31/Part1.jpg",
+          "original_mask": "kos31/Part1_label.bmp",
+          "width": 500,
+          "height": 1246,
+          "defect_pixels": 4358,
+          "defect_area_ratio": 0.006995
+        },
+        {
+          "id": "kos32_Part2",
+          "commutator_id": "kos32",
+          "image": "test/defective/images/kos32_Part2.png",
+          "mask": "test/defective/masks/kos32_Part2.png",
+          "original_image": "kos32/Part2.jpg",
+          "original_mask": "kos32/Part2_label.bmp",
+          "width": 500,
+          "height": 1240,
+          "defect_pixels": 2236,
+          "defect_area_ratio": 0.003606
+        },
+        {
+          "id": "kos33_Part6",
+          "commutator_id": "kos33",
+          "image": "test/defective/images/kos33_Part6.png",
+          "mask": "test/defective/masks/kos33_Part6.png",
+          "original_image": "kos33/Part6.jpg",
+          "original_mask": "kos33/Part6_label.bmp",
+          "width": 500,
+          "height": 1247,
+          "defect_pixels": 3315,
+          "defect_area_ratio": 0.005317
+        },
+        {
+          "id": "kos35_Part5",
+          "commutator_id": "kos35",
+          "image": "test/defective/images/kos35_Part5.png",
+          "mask": "test/defective/masks/kos35_Part5.png",
+          "original_image": "kos35/Part5.jpg",
+          "original_mask": "kos35/Part5_label.bmp",
+          "width": 500,
+          "height": 1248,
+          "defect_pixels": 2070,
+          "defect_area_ratio": 0.003317
+        },
+        {
+          "id": "kos36_Part3",
+          "commutator_id": "kos36",
+          "image": "test/defective/images/kos36_Part3.png",
+          "mask": "test/defective/masks/kos36_Part3.png",
+          "original_image": "kos36/Part3.jpg",
+          "original_mask": "kos36/Part3_label.bmp",
+          "width": 500,
+          "height": 1253,
+          "defect_pixels": 4286,
+          "defect_area_ratio": 0.006841
+        },
+        {
+          "id": "kos49_Part2",
+          "commutator_id": "kos49",
+          "image": "test/defective/images/kos49_Part2.png",
+          "mask": "test/defective/masks/kos49_Part2.png",
+          "original_image": "kos49/Part2.jpg",
+          "original_mask": "kos49/Part2_label.bmp",
+          "width": 500,
+          "height": 1255,
+          "defect_pixels": 5017,
+          "defect_area_ratio": 0.007995
+        },
+        {
+          "id": "kos50_Part4",
+          "commutator_id": "kos50",
+          "image": "test/defective/images/kos50_Part4.png",
+          "mask": "test/defective/masks/kos50_Part4.png",
+          "original_image": "kos50/Part4.jpg",
+          "original_mask": "kos50/Part4_label.bmp",
+          "width": 500,
+          "height": 1274,
+          "defect_pixels": 4853,
+          "defect_area_ratio": 0.007619
+        }
+      ],
+      "good": [
+        {
+          "id": "kos37_Part1",
+          "commutator_id": "kos37",
+          "image": "test/good/images/kos37_Part1.png",
+          "original_image": "kos37/Part1.jpg",
+          "width": 500,
+          "height": 1251
+        },
+        {
+          "id": "kos38_Part2",
+          "commutator_id": "kos38",
+          "image": "test/good/images/kos38_Part2.png",
+          "original_image": "kos38/Part2.jpg",
+          "width": 500,
+          "height": 1251
+        },
+        {
+          "id": "kos39_Part0",
+          "commutator_id": "kos39",
+          "image": "test/good/images/kos39_Part0.png",
+          "original_image": "kos39/Part0.jpg",
+          "width": 500,
+          "height": 1259
+        },
+        {
+          "id": "kos40_Part0",
+          "commutator_id": "kos40",
+          "image": "test/good/images/kos40_Part0.png",
+          "original_image": "kos40/Part0.jpg",
+          "width": 500,
+          "height": 1275
+        },
+        {
+          "id": "kos41_Part0",
+          "commutator_id": "kos41",
+          "image": "test/good/images/kos41_Part0.png",
+          "original_image": "kos41/Part0.jpg",
+          "width": 500,
+          "height": 1259
+        },
+        {
+          "id": "kos42_Part0",
+          "commutator_id": "kos42",
+          "image": "test/good/images/kos42_Part0.png",
+          "original_image": "kos42/Part0.jpg",
+          "width": 500,
+          "height": 1246
+        },
+        {
+          "id": "kos43_Part0",
+          "commutator_id": "kos43",
+          "image": "test/good/images/kos43_Part0.png",
+          "original_image": "kos43/Part0.jpg",
+          "width": 500,
+          "height": 1257
+        },
+        {
+          "id": "kos44_Part0",
+          "commutator_id": "kos44",
+          "image": "test/good/images/kos44_Part0.png",
+          "original_image": "kos44/Part0.jpg",
+          "width": 500,
+          "height": 1265
+        },
+        {
+          "id": "kos45_Part0",
+          "commutator_id": "kos45",
+          "image": "test/good/images/kos45_Part0.png",
+          "original_image": "kos45/Part0.jpg",
+          "width": 500,
+          "height": 1254
+        },
+        {
+          "id": "kos46_Part0",
+          "commutator_id": "kos46",
+          "image": "test/good/images/kos46_Part0.png",
+          "original_image": "kos46/Part0.jpg",
+          "width": 500,
+          "height": 1243
+        },
+        {
+          "id": "kos47_Part0",
+          "commutator_id": "kos47",
+          "image": "test/good/images/kos47_Part0.png",
+          "original_image": "kos47/Part0.jpg",
+          "width": 500,
+          "height": 1266
+        },
+        {
+          "id": "kos48_Part0",
+          "commutator_id": "kos48",
+          "image": "test/good/images/kos48_Part0.png",
+          "original_image": "kos48/Part0.jpg",
+          "width": 500,
+          "height": 1258
+        }
+      ]
+    }
+  }
+}
