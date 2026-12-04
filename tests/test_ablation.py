@@ -1,4 +1,4 @@
-"""Comprehensive unit tests for Dinameo 6-chapter classical ablation module."""
+"""Comprehensive unit tests for surface-defect-cv 6-chapter classical ablation module."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 import pytest
 
-from dinameo.ablation import (
+from surface_defect_cv.ablation import (
     CHAPTER_STAGE_MAP,
     COLOR_CHANNELS,
     DENOISE_METHODS,
@@ -633,3 +633,11 @@ def test_invalid_preset_or_config_type_raises() -> None:
         run_ablation_pipeline(gray, "missing_preset")
     with pytest.raises(TypeError, match="config must be"):
         run_ablation_pipeline(gray, 123)  # type: ignore[arg-type]
+
+
+def test_backward_compatible_dinameo_ablation_shim() -> None:
+    import dinameo.ablation as legacy_ablation
+
+    assert legacy_ablation.AblationConfig is AblationConfig
+    assert legacy_ablation.PRESET_ABLATION_CONFIGS == PRESET_ABLATION_CONFIGS
+    assert legacy_ablation.run_ablation_pipeline is run_ablation_pipeline

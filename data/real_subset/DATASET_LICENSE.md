@@ -1,4 +1,4 @@
-# Dataset Source & License — KolektorSDD (Real Industrial Subset for Dinameo)
+# Dataset Source & License — KolektorSDD (Real Industrial Subset for surface-defect-cv)
 
 ## 1. Dataset Identification & Official Source
 
@@ -29,7 +29,7 @@
 - **Official License Text:** https://creativecommons.org/licenses/by-nc-sa/4.0/
 - **Key Terms & Obligations:**
   1. **Attribution (`BY`):** Any academic report, presentation, or derivative dataset must give appropriate credit to ViCoS Lab / Kolektor Group d.o.o., link to the license, cite the `Tabernik2019JIM` paper below, and note any format/subset normalization performed.
-  2. **NonCommercial (`NC`):** Permitted strictly for academic, educational, and non-commercial research purposes (such as the Dinameo university course project). Commercial use requires separate written permission from Prof. Danijel Skočaj (ViCoS Lab).
+  2. **NonCommercial (`NC`):** Permitted strictly for academic, educational, and non-commercial research purposes (such as the `surface-defect-cv` university course project). Commercial use requires separate written permission from Prof. Danijel Skočaj (ViCoS Lab).
   3. **ShareAlike (`SA`):** If remixed, transformed, or redistributed, contributions must be distributed under the same license (`CC BY-NC-SA 4.0`).
 
 ### ShareAlike (`CC BY-NC-SA 4.0`) Redistribution Notice (`data/real_subset/`)
@@ -53,7 +53,7 @@
 
 ---
 
-## 4. Normalized Dinameo Subset Statistics (`data/real_subset`)
+## 4. Normalized `surface-defect-cv` Subset Statistics (`data/real_subset`)
 
 To prevent physical-object surface/lighting leakage and byte-level image duplication between validation tuning and final evaluation, **48 distinct, byte-unique physical commutators** (`val`: `kos01`–`kos24`; `test`: `kos25, kos27–kos33, kos35–kos50`, 1 image per item, **48/48 unique SHA-256 checksums**) were partitioned into strictly disjoint `val` and `test` splits:
 

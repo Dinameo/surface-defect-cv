@@ -2,7 +2,7 @@
 
 ## 1. Executive Summary
 
-This report documents the empirical Wave-2 evaluation of Dinameo's classical surface-defect segmentation baseline (`src/dinameo/cli.py`) and modular 6-chapter image-processing ablation suite (`src/dinameo/ablation.py`) using the quantitative harness (`src/dinameo/eval.py`) on the normalized **Kolektor Surface-Defect Dataset (`KolektorSDD`)** industrial subset (`data/real_subset`).
+This report documents the empirical Wave-2 evaluation of the `surface-defect-cv` classical surface-defect segmentation baseline (`src/surface_defect_cv/cli.py`) and modular 6-chapter image-processing ablation suite (`src/surface_defect_cv/ablation.py`) using the quantitative harness (`src/surface_defect_cv/eval.py`) on the normalized **Kolektor Surface-Defect Dataset (`KolektorSDD`)** industrial subset (`data/real_subset`).
 
 Key empirical outcomes measured across **48 byte-unique physical electrical commutators** (`24 val` [`kos01`–`kos24`] + `24 test` [`kos25, kos27–kos33, kos35–kos50`], **48/48 unique SHA-256 digests** after excluding upstream ViCoS duplicates `kos26` and `kos34`):
 
@@ -30,7 +30,7 @@ Key empirical outcomes measured across **48 byte-unique physical electrical comm
 - **Surface Speckle vs. Defect Contrast:** Commutator surfaces exhibit coarse, high-variance composite grain (`val/good` sample 0: $\mu = 194.2, \sigma = 21.0$, range `[57, 255]`). All `12/12` `val/defective` fractures are **dark** relative to their local `25×25` ring neighborhood ($\Delta I_{\text{fg}-\text{bg}}$ ranging from **`-38.5`** on `kos12_Part5` to **`-93.6`** on `kos05_Part5`).
 
 ### 2.3 Parameter Freeze Gate (`val` $\to$ `test`)
-1. `cli_baseline` (`src/dinameo/cli.py`: `segment_defects`) and all seven `PRESET_ABLATION_CONFIGS` (`src/dinameo/ablation.py`) were evaluated **unmodified** with their exact default parameters.
+1. `cli_baseline` (`src/surface_defect_cv/cli.py`: `segment_defects`) and all seven `PRESET_ABLATION_CONFIGS` (`src/surface_defect_cv/ablation.py`) were evaluated **unmodified** with their exact default parameters.
 2. Using **only `val`**, a single domain-calibrated configuration (`ksdd_val_calibrated`) was selected to satisfy the protocol safety gate ($\text{FPR}_{\text{micro}} \le 0.005$, $\text{FAR}(\tau_{\text{px}}=0) \le 0.20$) while maximizing `val` Macro Dice/F1:
    - `color_channel="gray"`, `illumination="division_flatfield"` (`flatfield_sigma_ratio=8.0`), `denoise="gaussian"` (`denoise_ksize=3`), `segmentation="zscore_local"` (`polarity="dark"`, `zscore_ksize=31`, `zscore_thresh=3.8`, `zscore_min_std=5.0`), `morph_shape="ellipse"`, `open_ksize=3`, `close_ksize=9`, `min_area=180`.
 3. All nine configurations and all stress-scenario parameters were **frozen** prior to executing the single hold-out run on `test`.
@@ -76,7 +76,7 @@ Timing (`Mean` and `P95` in `ms/image`) measures pure in-memory algorithmic segm
 ## 4. Illumination Stress Robustness Study (`val` and `test`)
 
 ### 4.1 Exact Deterministic Stress Transform Parameters
-All five protocol scenarios in `dinameo.eval.PROTOCOL_ILLUMINATION_SCENARIOS` preserve image geometry `(H, W)` and ground-truth masks identically:
+All five protocol scenarios in `surface_defect_cv.eval.PROTOCOL_ILLUMINATION_SCENARIOS` preserve image geometry `(H, W)` and ground-truth masks identically:
 1. **`uniform`:** Nominal baseline ($\alpha = 1.0, \beta = 0.0$).
 2. **`linear_gradient` (`gradient`):** Multiplicative directional shading ramp $L_g(x, y) = 1 + g \cdot \text{ramp}_\theta(x, y)$ with $g = 0.45$ (`0.55×` to `1.45×`, `2.64:1` ratio) and $\theta = 30^\circ$.
 3. **`vignette_shadow`:** Radial lens falloff $L_v(r) = \max(1 - 0.40 r^2, 0.25)$ multiplied by a localized soft cast shadow $L_s(x, y)$ of depth $d_s = 0.45$ centered at $(0.35W, 0.40H)$ with penumbra $\sigma_s = 0.15\min(H, W)$.
@@ -179,8 +179,8 @@ Error overlays encode pixel outcomes as **Green = True Positive (TP)**, **Red = 
 ```powershell
 # Reproduce all 9 frozen configurations (cli_baseline + 7 PRESET_ABLATION_CONFIGS + ksdd_val_calibrated)
 # across the 5 protocol illumination scenarios on val and locked deduplicated hold-out test:
-python -m dinameo.eval --manifest data/real_subset/manifest.json --split val --mask-mode strict --include-ablation --include-ksdd-calibrated --protocol-illuminations --max-contact-rows 36 --output-dir data/real_subset/eval_outputs/val
-python -m dinameo.eval --manifest data/real_subset/manifest.json --split test --mask-mode strict --include-ablation --include-ksdd-calibrated --protocol-illuminations --max-contact-rows 36 --output-dir data/real_subset/eval_outputs/test
+python -m surface_defect_cv.eval --manifest data/real_subset/manifest.json --split val --mask-mode strict --include-ablation --include-ksdd-calibrated --protocol-illuminations --max-contact-rows 36 --output-dir data/real_subset/eval_outputs/val
+python -m surface_defect_cv.eval --manifest data/real_subset/manifest.json --split test --mask-mode strict --include-ablation --include-ksdd-calibrated --protocol-illuminations --max-contact-rows 36 --output-dir data/real_subset/eval_outputs/test
 
 # Regenerate the 4 visual verification PNGs in docs/assets/:
 python scripts/generate_verification_assets.py

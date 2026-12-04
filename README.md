@@ -1,12 +1,12 @@
-# Dinameo
+# surface-defect-cv
 
-Dinameo is a midterm course project focused on classical computer vision for surface-defect detection and localization under changing illumination. The repository pairs a single-image illumination-normalization CLI (`dinameo.cli`) with a modular 6-chapter classical image-processing ablation suite (`dinameo.ablation`), a quantitative evaluation harness (`dinameo.eval`), and a bundled, byte-deduplicated 48-commutator real industrial subset (`data/real_subset/`) from **KolektorSDD**. It does not train AI/ML models or assume a particular product class.
+**surface-defect-cv** is a midterm course project focused on classical computer vision for surface-defect detection and localization under changing illumination. The repository pairs a single-image illumination-normalization CLI (`surface_defect_cv.cli`) with a modular 6-chapter classical image-processing ablation suite (`surface_defect_cv.ablation`), a quantitative evaluation harness (`surface_defect_cv.eval`), and a bundled, byte-deduplicated 48-commutator real industrial subset (`data/real_subset/`) from **KolektorSDD**. Backward-compatible `dinameo` module and CLI shims are also retained. It does not train AI/ML models or assume a particular product class.
 
 ## Method
 
-1. **Single-Image Baseline (`dinameo.cli`):** Reads one color image, converts it to grayscale, estimates broad illumination with a Gaussian-smoothed background, and divides the image by that background (`division_flatfield`). It then applies Gaussian adaptive thresholding (`dark` or `bright`) followed by elliptical morphological opening and closing.
-2. **Modular 6-Chapter Ablation (`dinameo.ablation`):** Exposes five independently configurable classical stages (`color_channel`, `illumination`, `denoise`, `segmentation`, `morphology` + connected-component `min_area` filtering) spanning grayscale/HSV/CIELAB channels, flat-field division, CLAHE, morphological top-hat/black-hat, homomorphic FFT filtering, Gaussian/median/bilateral denoising, Otsu/adaptive/MAD-Z-score/Canny segmentation, and seven `PRESET_ABLATION_CONFIGS`.
-3. **Quantitative & Stress Evaluation (`dinameo.eval`):** Evaluates pipelines on `defective` (Micro/Macro Pixel IoU, Dice/F1, Precision, Recall) and `good` (Micro/Max FPR, zero-tolerance False Alarm Rate) splits alongside per-image latency (`mean`/`p95` ms) under nominal (`uniform`) and deterministic lighting stress (`linear_gradient`, `vignette_shadow`, `low_high_gamma`, `specular_glare`).
+1. **Single-Image Baseline (`surface_defect_cv.cli`):** Reads one color image, converts it to grayscale, estimates broad illumination with a Gaussian-smoothed background, and divides the image by that background (`division_flatfield`). It then applies Gaussian adaptive thresholding (`dark` or `bright`) followed by elliptical morphological opening and closing.
+2. **Modular 6-Chapter Ablation (`surface_defect_cv.ablation`):** Exposes five independently configurable classical stages (`color_channel`, `illumination`, `denoise`, `segmentation`, `morphology` + connected-component `min_area` filtering) spanning grayscale/HSV/CIELAB channels, flat-field division, CLAHE, morphological top-hat/black-hat, homomorphic FFT filtering, Gaussian/median/bilateral denoising, Otsu/adaptive/MAD-Z-score/Canny segmentation, and seven `PRESET_ABLATION_CONFIGS`.
+3. **Quantitative & Stress Evaluation (`surface_defect_cv.eval`):** Evaluates pipelines on `defective` (Micro/Macro Pixel IoU, Dice/F1, Precision, Recall) and `good` (Micro/Max FPR, zero-tolerance False Alarm Rate) splits alongside per-image latency (`mean`/`p95` ms) under nominal (`uniform`) and deterministic lighting stress (`linear_gradient`, `vignette_shadow`, `low_high_gamma`, `specular_glare`).
 
 ## Installation & How to Obtain/Run
 
@@ -15,8 +15,8 @@ Dinameo is a midterm course project focused on classical computer vision for sur
 The normalized 48-item real industrial subset (`data/real_subset/`, 15.34 MiB total across 74 files) is bundled directly in this repository under `CC BY-NC-SA 4.0`, so evaluation runs out of the box after cloning:
 
 ```bash
-git clone https://github.com/Dinameo/Dinameo.git
-cd Dinameo
+git clone https://github.com/Dinameo/surface-defect-cv.git
+cd surface-defect-cv
 python -m venv .venv
 # Windows PowerShell: .\.venv\Scripts\Activate.ps1
 # Linux/macOS:        source .venv/bin/activate
@@ -28,14 +28,15 @@ pip install -e .
 ### 2. Single-Image CLI Usage
 
 ```text
-dinameo path/to/product.png --output-dir outputs
-# or: python -m dinameo.cli path/to/product.png --output-dir outputs
+surface-defect-cv path/to/product.png --output-dir outputs
+# or: python -m surface_defect_cv.cli path/to/product.png --output-dir outputs
+# (backward-compatible alias `dinameo` / `python -m dinameo.cli` is also available)
 ```
 
 The CLI accepts PNG, JPEG, and other formats supported by OpenCV. Useful options are:
 
 ```text
-dinameo product.png --polarity bright --block-size 41 --offset 4 --kernel-size 5
+surface-defect-cv product.png --polarity bright --block-size 41 --offset 4 --kernel-size 5
 ```
 
 - `--polarity`: `dark` (default) or `bright` local deviations.
@@ -50,8 +51,8 @@ For an input named `product.png`, the command writes `product_mask.png`, a singl
 
 ```bash
 # Run quantitative evaluation + 5-scenario illumination stress on val and deduplicated hold-out test
-python -m dinameo.eval --manifest data/real_subset/manifest.json --split val --mask-mode strict --include-ablation --include-ksdd-calibrated --protocol-illuminations --max-contact-rows 36 --output-dir data/real_subset/eval_outputs/val
-python -m dinameo.eval --manifest data/real_subset/manifest.json --split test --mask-mode strict --include-ablation --include-ksdd-calibrated --protocol-illuminations --max-contact-rows 36 --output-dir data/real_subset/eval_outputs/test
+python -m surface_defect_cv.eval --manifest data/real_subset/manifest.json --split val --mask-mode strict --include-ablation --include-ksdd-calibrated --protocol-illuminations --max-contact-rows 36 --output-dir data/real_subset/eval_outputs/val
+python -m surface_defect_cv.eval --manifest data/real_subset/manifest.json --split test --mask-mode strict --include-ablation --include-ksdd-calibrated --protocol-illuminations --max-contact-rows 36 --output-dir data/real_subset/eval_outputs/test
 
 # Regenerate all 4 verification PNGs under docs/assets/
 python scripts/generate_verification_assets.py
