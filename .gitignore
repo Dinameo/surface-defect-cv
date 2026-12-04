@@ -6,6 +6,7 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+*.egg-info/
 
 # Secrets and local configuration
 .env
@@ -17,6 +18,7 @@ __pycache__/
 # Raw data and downloaded datasets
 data/raw/
 data/processed/
+data/real_subset/
 datasets/
 downloads/
 
@@ -24,3 +26,4 @@ downloads/
 outputs/
 results/
 artifacts/
+eval_outputs/

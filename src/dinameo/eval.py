@@ -34,10 +34,52 @@ ILLUMINATION_TRANSFORMS: tuple[str, ...] = (
 
 ALL_ILLUMINATION_MODES: tuple[str, ...] = ("none", *ILLUMINATION_TRANSFORMS)
 
+PROTOCOL_ILLUMINATION_SCENARIOS: tuple[str, ...] = (
+    "uniform",
+    "linear_gradient",
+    "vignette_shadow",
+    "low_high_gamma",
+    "specular_glare",
+)
+
+SUPPORTED_ILLUMINATION_MODES: tuple[str, ...] = (
+    "none",
+    "uniform",
+    "gradient",
+    "linear_gradient",
+    "shadow",
+    "vignette",
+    "vignette_shadow",
+    "gamma",
+    "low_gamma",
+    "high_gamma",
+    "low_high_gamma",
+    "glare",
+    "specular_glare",
+)
+
 # OpenCV BGR color constants for error visualization.
 TP_COLOR_BGR: tuple[int, int, int] = (0, 255, 0)      # True Positive: Green
 FP_COLOR_BGR: tuple[int, int, int] = (0, 0, 255)      # False Positive: Red
 FN_COLOR_BGR: tuple[int, int, int] = (0, 255, 255)    # False Negative: Yellow
+
+# Frozen KolektorSDD val-calibrated configuration (selected strictly on val, Section 3.5.4).
+KSDD_VAL_CALIBRATED_PARAMS: dict[str, Any] = {
+    "color_channel": "gray",
+    "illumination": "division_flatfield",
+    "denoise": "gaussian",
+    "denoise_ksize": 3,
+    "segmentation": "zscore_local",
+    "polarity": "dark",
+    "zscore_ksize": 31,
+    "zscore_thresh": 3.8,
+    "zscore_min_std": 5.0,
+    "morph_shape": "ellipse",
+    "open_ksize": 3,
+    "close_ksize": 9,
+    "min_area": 180,
+    "clamp_kernels": True,
+}
 
 
 @dataclass(frozen=True)
@@ -519,6 +561,7 @@ def _resolve_manifest_path(raw_path: str | Path, base_dir: Path) -> Path:
 def load_dataset_from_manifest(
     manifest_path: Path | str,
     *,
+    split: str | None = None,
     mask_mode: str = "nonzero",
     validate_files: bool = True,
 ) -> EvaluationDataset:
@@ -557,7 +600,46 @@ def load_dataset_from_manifest(
             for item in payload[list_key]:
                 if not isinstance(item, dict):
                     raise ValueError(f"manifest '{list_key}' entries must be JSON objects")
+                if split is not None:
+                    entry_subset = item.get("subset", item.get("partition", item.get("dataset_split")))
+                    if entry_subset is not None and str(entry_subset) != split:
+                        continue
                 raw_entries.append((item, None))
+        elif isinstance(payload.get("splits"), dict):
+            splits_obj = payload["splits"]
+            if split is not None:
+                if split not in splits_obj:
+                    available_splits = ", ".join(sorted(str(k) for k in splits_obj.keys()))
+                    raise ValueError(
+                        f"split {split!r} not found in manifest {manifest_file}; "
+                        f"available splits: {available_splits}"
+                    )
+                selected_splits = [(split, splits_obj[split])]
+            else:
+                selected_splits = list(splits_obj.items())
+
+            for subset_name, subset_payload in selected_splits:
+                if not isinstance(subset_payload, dict):
+                    raise ValueError(f"manifest split {subset_name!r} must be a JSON object")
+                for class_name in ("defective", "good"):
+                    group = subset_payload.get(class_name, [])
+                    if not isinstance(group, list):
+                        raise ValueError(
+                            f"manifest split {subset_name!r}.{class_name} must be a list"
+                        )
+                    for item in group:
+                        if isinstance(item, str):
+                            raw_entries.append(
+                                ({"image": item, "dataset_split": str(subset_name)}, class_name)
+                            )
+                        elif isinstance(item, dict):
+                            enriched = {"dataset_split": str(subset_name), **item}
+                            raw_entries.append((enriched, class_name))
+                        else:
+                            raise ValueError(
+                                f"manifest split {subset_name!r}.{class_name} items must be "
+                                "objects or path strings"
+                            )
         elif "defective" in payload or "good" in payload:
             for split_name in ("defective", "good"):
                 group = payload.get(split_name, [])
@@ -690,36 +772,54 @@ def load_dataset(
     source: Path | str,
     *,
     manifest_path: Path | str | None = None,
+    split: str | None = None,
     mask_mode: str = "nonzero",
     validate_files: bool = True,
 ) -> EvaluationDataset:
     """Load an evaluation dataset from a directory, ``manifest.json``, or dataset root."""
     if manifest_path is not None:
         return load_dataset_from_manifest(
-            manifest_path, mask_mode=mask_mode, validate_files=validate_files
+            manifest_path,
+            split=split,
+            mask_mode=mask_mode,
+            validate_files=validate_files,
         )
 
     resolved = Path(source).expanduser().resolve()
     if resolved.is_file():
         return load_dataset_from_manifest(
-            resolved, mask_mode=mask_mode, validate_files=validate_files
+            resolved,
+            split=split,
+            mask_mode=mask_mode,
+            validate_files=validate_files,
         )
     if resolved.is_dir():
         candidate_manifest = resolved / "manifest.json"
-        has_standard_dirs = (
-            (resolved / "defective" / "images").is_dir()
-            or (resolved / "good" / "images").is_dir()
-            or (resolved / "good").is_dir()
-        )
-        if candidate_manifest.is_file() and not has_standard_dirs:
+        if candidate_manifest.is_file():
             return load_dataset_from_manifest(
-                candidate_manifest, mask_mode=mask_mode, validate_files=validate_files
+                candidate_manifest,
+                split=split,
+                mask_mode=mask_mode,
+                validate_files=validate_files,
             )
-        if candidate_manifest.is_file() and has_standard_dirs:
-            # Prefer manifest.json when present in data/real_subset so category/metadata is preserved.
-            return load_dataset_from_manifest(
-                candidate_manifest, mask_mode=mask_mode, validate_files=validate_files
-            )
+        parent_manifest = resolved.parent / "manifest.json"
+        if parent_manifest.is_file() and split is None:
+            try:
+                parent_payload = json.loads(parent_manifest.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:
+                parent_payload = None
+            if (
+                isinstance(parent_payload, dict)
+                and isinstance(parent_payload.get("splits"), dict)
+                and resolved.name in parent_payload["splits"]
+            ):
+                ds = load_dataset_from_manifest(
+                    parent_manifest,
+                    split=resolved.name,
+                    mask_mode=mask_mode,
+                    validate_files=validate_files,
+                )
+                return EvaluationDataset(samples=ds.samples, source=resolved)
         return load_dataset_from_dir(
             resolved, mask_mode=mask_mode, validate_files=validate_files
         )
@@ -844,6 +944,15 @@ def _coerce_single_segmenter(name: str, item: Any) -> SegmenterSpec:
         return SegmenterSpec(name=name or item.name, fn=item.fn, params=dict(item.params))
     if callable(item):
         return SegmenterSpec(name=name, fn=item, params={})
+    if hasattr(item, "illumination") and hasattr(item, "segmentation") and hasattr(item, "to_dict"):
+        ablation_mod = importlib.import_module("dinameo.ablation")
+        return SegmenterSpec(
+            name=name,
+            fn=lambda img, _mod=ablation_mod, _cfg=item: _extract_mask_output(
+                _mod.run_ablation_pipeline(img, _cfg)
+            ),
+            params=dict(item.to_dict()),
+        )
     if isinstance(item, Mapping):
         if "fn" in item and callable(item["fn"]):
             raw_fn = item["fn"]
@@ -941,6 +1050,7 @@ def discover_ablation_segmenters() -> list[SegmenterSpec]:
             return _adapt_ablation_collection(ablation_mod, produced)
 
     for attr_name in (
+        "PRESET_ABLATION_CONFIGS",
         "ABLATION_SEGMENTERS",
         "ABLATION_PIPELINES",
         "ABLATION_CONFIGS",
@@ -981,6 +1091,7 @@ def _invoke_ablation_runner(runner: Callable[..., Any], image: np.ndarray, cfg: 
 def _adapt_ablation_collection(ablation_mod: Any, collection: Any) -> list[SegmenterSpec]:
     runner = None
     for runner_name in (
+        "run_ablation_pipeline",
         "run_ablation",
         "run_pipeline",
         "segment_ablation",
@@ -994,17 +1105,31 @@ def _adapt_ablation_collection(ablation_mod: Any, collection: Any) -> list[Segme
             break
 
     if isinstance(collection, Mapping):
-        adapted: dict[str, Any] = {}
+        specs: list[SegmenterSpec] = []
         for name, entry in collection.items():
+            str_name = str(name)
             if callable(entry) or isinstance(entry, SegmenterSpec):
-                adapted[str(name)] = entry
+                specs.append(_coerce_single_segmenter(str_name, entry))
             elif runner is not None:
-                adapted[str(name)] = (
-                    lambda img, _r=runner, _cfg=entry: _invoke_ablation_runner(_r, img, _cfg)
+                cfg_params = (
+                    dict(entry.to_dict())
+                    if hasattr(entry, "to_dict") and callable(entry.to_dict)
+                    else (dict(entry) if isinstance(entry, Mapping) else {})
+                )
+                specs.append(
+                    SegmenterSpec(
+                        name=str_name,
+                        fn=lambda img, _r=runner, _cfg=entry: _invoke_ablation_runner(
+                            _r, img, _cfg
+                        ),
+                        params=cfg_params,
+                    )
                 )
             else:
-                adapted[str(name)] = entry
-        return normalize_segmenters(adapted)
+                specs.append(_coerce_single_segmenter(str_name, entry))
+        if not specs:
+            raise ValueError("ablation configs mapping cannot be empty")
+        return specs
 
     if isinstance(collection, Sequence) and not isinstance(collection, (str, bytes)):
         specs: list[SegmenterSpec] = []
@@ -1060,14 +1185,17 @@ def apply_illumination_transform(
 ) -> np.ndarray:
     """Apply a deterministic controlled illumination stress transform to an image.
 
-    Supported ``kind`` values:
-    - ``"none"`` / ``"identity"``: unchanged copy
-    - ``"uniform"``: uniform gain + offset shift
-    - ``"gradient"``: linear directional illumination ramp
-    - ``"shadow"``: soft directional cast shadow across part of the surface
+    Supports both full protocol scenario names and concise aliases:
+    - ``"none"`` / ``"identity"`` / ``"clean"``: unchanged copy
+    - ``"uniform"``: nominal acquisition (``scale=1.0, delta=0.0`` default; configurable gain/offset)
+    - ``"linear_gradient"`` / ``"gradient"``: linear directional illumination ramp
+    - ``"vignette_shadow"``: combined radial peripheral vignette + soft localized cast shadow
+    - ``"shadow"``: soft directional cast shadow
     - ``"vignette"``: radial peripheral illumination falloff
-    - ``"gamma"``: nonlinear gamma exposure curve
-    - ``"glare"``: localized specular Gaussian hotspot
+    - ``"low_gamma"``: overexposure gamma stretch (``gamma=0.50`` default)
+    - ``"high_gamma"``: underexposure gamma compression (``gamma=2.00`` default)
+    - ``"low_high_gamma"`` / ``"gamma"``: nonlinear gamma exposure curve (``gamma=1.80`` single-image default)
+    - ``"specular_glare"`` / ``"glare"``: localized specular Gaussian hotspot
     """
     if not isinstance(image, np.ndarray) or image.size == 0:
         raise ValueError("image must be a non-empty numpy ndarray")
@@ -1085,15 +1213,17 @@ def apply_illumination_transform(
     xs = np.linspace(-1.0, 1.0, width, dtype=np.float32)[None, :]
 
     if mode == "uniform":
-        scale = float(params.get("scale", 0.78))
-        delta = float(params.get("delta", -22.0))
+        scale = float(params.get("scale", 1.0))
+        delta = float(params.get("delta", 0.0))
         if not (np.isfinite(scale) and np.isfinite(delta)) or scale <= 0:
             raise ValueError("uniform transform requires positive finite scale and finite delta")
+        if scale == 1.0 and delta == 0.0:
+            return image.astype(np.uint8, copy=True)
         out = img_f * scale + delta
 
-    elif mode == "gradient":
-        strength = float(params.get("strength", 0.42))
-        angle_deg = float(params.get("angle_deg", 25.0))
+    elif mode in ("gradient", "linear_gradient"):
+        strength = float(params.get("strength", 0.45))
+        angle_deg = float(params.get("angle_deg", 30.0))
         if not (np.isfinite(strength) and np.isfinite(angle_deg)):
             raise ValueError("gradient transform parameters must be finite")
         theta = np.deg2rad(angle_deg)
@@ -1103,6 +1233,34 @@ def apply_illumination_transform(
         if image.ndim == 3:
             field = field[:, :, None]
         out = img_f * field
+
+    elif mode == "vignette_shadow":
+        kappa_v = float(params.get("kappa_v", 0.40))
+        tau_min = float(params.get("tau_min", 0.25))
+        shadow_depth = float(params.get("shadow_depth", 0.45))
+        shadow_center = params.get("shadow_center", (0.35, 0.40))
+        sigma_ratio = float(params.get("sigma_ratio", 0.15))
+        if not (0.0 <= kappa_v < 1.0) or not (0.0 < tau_min <= 1.0) or not (0.0 <= shadow_depth < 1.0):
+            raise ValueError("invalid vignette_shadow attenuation parameters")
+        if sigma_ratio <= 0:
+            raise ValueError("vignette_shadow sigma_ratio must be > 0")
+
+        radius_sq = xs**2 + ys**2
+        max_r_sq = float(np.max(radius_sq)) or 1.0
+        l_vig = np.maximum(1.0 - kappa_v * (radius_sq / max_r_sq), tau_min)
+
+        py = np.arange(height, dtype=np.float32)[:, None]
+        px = np.arange(width, dtype=np.float32)[None, :]
+        xs_px = float(shadow_center[0]) * float(width)
+        ys_px = float(shadow_center[1]) * float(height)
+        sigma_s = max(1.0, sigma_ratio * float(min(height, width)))
+        l_shadow = 1.0 - shadow_depth * np.exp(
+            -((px - xs_px) ** 2 + (py - ys_px) ** 2) / (2.0 * sigma_s**2)
+        )
+        combined = (l_vig * l_shadow).astype(np.float32)
+        if image.ndim == 3:
+            combined = combined[:, :, None]
+        out = img_f * combined
 
     elif mode == "shadow":
         strength = float(params.get("strength", 0.52))
@@ -1133,12 +1291,41 @@ def apply_illumination_transform(
             gain = gain[:, :, None]
         out = img_f * gain
 
-    elif mode == "gamma":
-        gamma = float(params.get("gamma", 1.8))
+    elif mode in ("gamma", "low_gamma", "high_gamma", "low_high_gamma"):
+        default_gamma = (
+            0.50 if mode == "low_gamma" else (2.00 if mode == "high_gamma" else 1.80)
+        )
+        gamma = float(params.get("gamma", default_gamma))
         if not np.isfinite(gamma) or gamma <= 0:
             raise ValueError("gamma must be a positive finite number")
         normalized = np.clip(img_f / 255.0, 0.0, 1.0)
         out = (np.power(normalized, gamma) * 255.0).astype(np.float32)
+
+    elif mode == "specular_glare":
+        amplitude = float(params.get("amplitude", 180.0))
+        cx_frac, cy_frac = params.get("center", (0.55, 0.45))
+        sigma_gx_ratio = float(params.get("sigma_gx_ratio", 0.06))
+        sigma_gy_ratio = float(params.get("sigma_gy_ratio", 0.035))
+        angle_deg = float(params.get("angle_deg", 25.0))
+        if amplitude < 0 or sigma_gx_ratio <= 0 or sigma_gy_ratio <= 0:
+            raise ValueError("specular_glare requires non-negative amplitude and positive sigmas")
+        py = np.arange(height, dtype=np.float32)[:, None]
+        px = np.arange(width, dtype=np.float32)[None, :]
+        dx = px - float(cx_frac) * float(width)
+        dy = py - float(cy_frac) * float(height)
+        phi = np.deg2rad(angle_deg)
+        u_rot = dx * float(np.cos(phi)) + dy * float(np.sin(phi))
+        v_rot = -dx * float(np.sin(phi)) + dy * float(np.cos(phi))
+        shorter = float(min(height, width))
+        sig_x = max(1.0, sigma_gx_ratio * shorter)
+        sig_y = max(1.0, sigma_gy_ratio * shorter)
+        spot = amplitude * np.exp(
+            -(u_rot**2) / (2.0 * sig_x**2) - (v_rot**2) / (2.0 * sig_y**2)
+        )
+        spot = spot.astype(np.float32)
+        if image.ndim == 3:
+            spot = spot[:, :, None]
+        out = img_f + spot
 
     elif mode == "glare":
         amplitude = float(params.get("amplitude", 145.0))
@@ -1154,7 +1341,7 @@ def apply_illumination_transform(
         out = img_f + spot
 
     else:
-        supported = ", ".join(ALL_ILLUMINATION_MODES)
+        supported = ", ".join(SUPPORTED_ILLUMINATION_MODES)
         raise ValueError(f"unknown illumination transform {kind!r}; supported: {supported}")
 
     return np.clip(np.rint(out), 0, 255).astype(np.uint8)
@@ -1650,9 +1837,32 @@ def evaluate_dataset(
     scenario_visual_buckets: list[list[dict[str, Any]]] = []
 
     for spec in specs:
+        if prepared:
+            # One untimed warm-up pass to exclude first-call FFT/OpenCV buffer allocation overhead.
+            _ = _extract_mask_output(spec.fn(prepared[0][1]))
+
         for illum in illum_list:
             scenario_name = _scenario_label(spec.name, illum, multi_illum)
             extra_illum_kw = dict(illum_kw_map.get(illum, {}))
+
+            if illum == "low_high_gamma" and "gamma" not in extra_illum_kw:
+                gamma_pair = tuple(
+                    float(g) for g in extra_illum_kw.pop("gamma_pair", (0.50, 2.00))
+                )
+                sub_passes: list[tuple[str, dict[str, Any]]] = [
+                    (f"@gamma={g:g}", {**extra_illum_kw, "gamma": g}) for g in gamma_pair
+                ]
+                scenario_params = {
+                    **dict(spec.params),
+                    "illumination_params": {"gamma_pair": list(gamma_pair)},
+                }
+            else:
+                sub_passes = [("", extra_illum_kw)]
+                scenario_params = (
+                    {**dict(spec.params), "illumination_params": dict(extra_illum_kw)}
+                    if extra_illum_kw
+                    else dict(spec.params)
+                )
 
             def_tp = def_fp = def_fn = def_tn = 0
             def_ious: list[float] = []
@@ -1667,107 +1877,109 @@ def evaluate_dataset(
             times_ms: list[float] = []
             current_visuals: list[dict[str, Any]] = []
 
-            for sample, raw_bgr, gt_mask in prepared:
-                stressed_bgr = apply_illumination_transform(raw_bgr, illum, **extra_illum_kw)
+            for suffix, pass_kw in sub_passes:
+                for sample, raw_bgr, gt_mask in prepared:
+                    eval_sample_id = f"{sample.sample_id}{suffix}"
+                    stressed_bgr = apply_illumination_transform(raw_bgr, illum, **pass_kw)
 
-                t0 = time.perf_counter()
-                raw_pred = _extract_mask_output(spec.fn(stressed_bgr))
-                elapsed_ms = (time.perf_counter() - t0) * 1000.0
-                times_ms.append(elapsed_ms)
+                    t0 = time.perf_counter()
+                    raw_pred = _extract_mask_output(spec.fn(stressed_bgr))
+                    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+                    times_ms.append(elapsed_ms)
 
-                pred_mask = validate_binary_mask(
-                    raw_pred,
-                    expected_shape=stressed_bgr.shape[:2],
-                    mode="nonzero",
-                    source_name=f"{spec.name}({sample.sample_id})",
-                )
-
-                counts = compute_confusion_counts(gt_mask, pred_mask)
-                tp, fp, fn, tn = counts["tp"], counts["fp"], counts["fn"], counts["tn"]
-                metrics = compute_segmentation_metrics_from_counts(tp, fp, fn, tn)
-
-                h, w = stressed_bgr.shape[:2]
-                gt_pos = int(np.count_nonzero(gt_mask))
-                pred_pos = int(np.count_nonzero(pred_mask))
-
-                if sample.split == "defective":
-                    def_tp += tp
-                    def_fp += fp
-                    def_fn += fn
-                    def_tn += tn
-                    def_ious.append(metrics["iou"])
-                    def_dices.append(metrics["dice"])
-                    def_precs.append(metrics["precision"])
-                    def_recs.append(metrics["recall"])
-                    rec_iou: float | None = metrics["iou"]
-                    rec_dice: float | None = metrics["dice"]
-                    rec_prec: float | None = metrics["precision"]
-                    rec_rec: float | None = metrics["recall"]
-                    is_alarm: bool | None = None
-                    caption_metric = f"IoU={metrics['iou']:.3f} F1={metrics['dice']:.3f}"
-                else:
-                    good_fp += fp
-                    good_tn += tn
-                    good_fprs.append(metrics["fpr"])
-                    exceeds_pixels = fp > false_alarm_pixel_threshold
-                    exceeds_rate = (
-                        True
-                        if false_alarm_fpr_threshold is None
-                        else (metrics["fpr"] > false_alarm_fpr_threshold)
+                    pred_mask = validate_binary_mask(
+                        raw_pred,
+                        expected_shape=stressed_bgr.shape[:2],
+                        mode="nonzero",
+                        source_name=f"{spec.name}({eval_sample_id})",
                     )
-                    is_alarm = bool(exceeds_pixels and exceeds_rate)
-                    if is_alarm:
-                        good_alarms += 1
-                    rec_iou = None
-                    rec_dice = None
-                    rec_prec = None
-                    rec_rec = None
-                    caption_metric = f"FPR={metrics['fpr']:.5f} alarm={is_alarm}"
 
-                all_records.append(
-                    ImageEvalRecord(
-                        scenario=scenario_name,
-                        config_name=spec.name,
-                        illumination=illum,
-                        sample_id=sample.sample_id,
-                        split=sample.split,
-                        category=sample.category,
-                        image_path=str(sample.image_path),
-                        mask_path=str(sample.mask_path) if sample.mask_path else "",
-                        height=h,
-                        width=w,
-                        total_pixels=h * w,
-                        gt_positive_pixels=gt_pos,
-                        pred_positive_pixels=pred_pos,
-                        tp=tp,
-                        fp=fp,
-                        fn=fn,
-                        tn=tn,
-                        iou=rec_iou,
-                        dice=rec_dice,
-                        f1=rec_dice,
-                        precision=rec_prec,
-                        recall=rec_rec,
-                        fpr=metrics["fpr"],
-                        is_false_alarm=is_alarm,
-                        elapsed_ms=elapsed_ms,
-                    )
-                )
+                    counts = compute_confusion_counts(gt_mask, pred_mask)
+                    tp, fp, fn, tn = counts["tp"], counts["fp"], counts["fn"], counts["tn"]
+                    metrics = compute_segmentation_metrics_from_counts(tp, fp, fn, tn)
 
-                if max_contact_rows <= 0 or len(current_visuals) < max_contact_rows:
-                    overlay = render_error_overlay(stressed_bgr, gt_mask, pred_mask)
-                    current_visuals.append(
-                        {
-                            "caption": (
-                                f"{scenario_name} | {sample.sample_id} ({sample.split}) | "
-                                f"{caption_metric}"
-                            ),
-                            "input": stressed_bgr,
-                            "gt_mask": gt_mask,
-                            "pred_mask": pred_mask,
-                            "overlay": overlay,
-                        }
+                    h, w = stressed_bgr.shape[:2]
+                    gt_pos = int(np.count_nonzero(gt_mask))
+                    pred_pos = int(np.count_nonzero(pred_mask))
+
+                    if sample.split == "defective":
+                        def_tp += tp
+                        def_fp += fp
+                        def_fn += fn
+                        def_tn += tn
+                        def_ious.append(metrics["iou"])
+                        def_dices.append(metrics["dice"])
+                        def_precs.append(metrics["precision"])
+                        def_recs.append(metrics["recall"])
+                        rec_iou: float | None = metrics["iou"]
+                        rec_dice: float | None = metrics["dice"]
+                        rec_prec: float | None = metrics["precision"]
+                        rec_rec: float | None = metrics["recall"]
+                        is_alarm: bool | None = None
+                        caption_metric = f"IoU={metrics['iou']:.3f} F1={metrics['dice']:.3f}"
+                    else:
+                        good_fp += fp
+                        good_tn += tn
+                        good_fprs.append(metrics["fpr"])
+                        exceeds_pixels = fp > false_alarm_pixel_threshold
+                        exceeds_rate = (
+                            True
+                            if false_alarm_fpr_threshold is None
+                            else (metrics["fpr"] > false_alarm_fpr_threshold)
+                        )
+                        is_alarm = bool(exceeds_pixels and exceeds_rate)
+                        if is_alarm:
+                            good_alarms += 1
+                        rec_iou = None
+                        rec_dice = None
+                        rec_prec = None
+                        rec_rec = None
+                        caption_metric = f"FPR={metrics['fpr']:.5f} alarm={is_alarm}"
+
+                    all_records.append(
+                        ImageEvalRecord(
+                            scenario=scenario_name,
+                            config_name=spec.name,
+                            illumination=illum,
+                            sample_id=eval_sample_id,
+                            split=sample.split,
+                            category=sample.category,
+                            image_path=str(sample.image_path),
+                            mask_path=str(sample.mask_path) if sample.mask_path else "",
+                            height=h,
+                            width=w,
+                            total_pixels=h * w,
+                            gt_positive_pixels=gt_pos,
+                            pred_positive_pixels=pred_pos,
+                            tp=tp,
+                            fp=fp,
+                            fn=fn,
+                            tn=tn,
+                            iou=rec_iou,
+                            dice=rec_dice,
+                            f1=rec_dice,
+                            precision=rec_prec,
+                            recall=rec_rec,
+                            fpr=metrics["fpr"],
+                            is_false_alarm=is_alarm,
+                            elapsed_ms=elapsed_ms,
+                        )
                     )
+
+                    if max_contact_rows <= 0 or len(current_visuals) < max_contact_rows:
+                        overlay = render_error_overlay(stressed_bgr, gt_mask, pred_mask)
+                        current_visuals.append(
+                            {
+                                "caption": (
+                                    f"{scenario_name} | {eval_sample_id} ({sample.split}) | "
+                                    f"{caption_metric}"
+                                ),
+                                "input": stressed_bgr,
+                                "gt_mask": gt_mask,
+                                "pred_mask": pred_mask,
+                                "overlay": overlay,
+                            }
+                        )
 
             num_def = len(def_ious)
             if num_def > 0:
@@ -1856,8 +2068,8 @@ def evaluate_dataset(
                     scenario=scenario_name,
                     config_name=spec.name,
                     illumination=illum,
-                    params=dict(spec.params),
-                    num_images=len(prepared),
+                    params=scenario_params,
+                    num_images=len(times_ms),
                     num_defective=num_def,
                     num_good=num_good,
                     defective_metrics=defective_summary,
@@ -1944,6 +2156,12 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="explicit manifest.json path",
     )
     parser.add_argument(
+        "--split",
+        type=str,
+        default=None,
+        help="optional dataset split name when loading from manifest.json (e.g. 'val' or 'test')",
+    )
+    parser.add_argument(
         "--output-dir",
         type=Path,
         default=Path("outputs/eval"),
@@ -1980,14 +2198,25 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="baseline defect contrast polarity (default: dark)",
     )
     parser.add_argument(
+        "--baseline-name",
+        type=str,
+        default=None,
+        help="display name for the cli.py baseline segmenter (default: 'cli_baseline' with --include-ablation, else 'baseline')",
+    )
+    parser.add_argument(
         "--include-ablation",
         action="store_true",
         help="also evaluate configurations discovered in dinameo.ablation if available",
     )
     parser.add_argument(
+        "--include-ksdd-calibrated",
+        action="store_true",
+        help="also evaluate the frozen val-calibrated KolektorSDD configuration ('ksdd_val_calibrated')",
+    )
+    parser.add_argument(
         "--illumination",
         nargs="+",
-        choices=ALL_ILLUMINATION_MODES,
+        choices=SUPPORTED_ILLUMINATION_MODES,
         default=["none"],
         help="illumination conditions to evaluate (default: none)",
     )
@@ -1995,6 +2224,11 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--all-illuminations",
         action="store_true",
         help="evaluate clean ('none') plus all controlled illumination stress transforms",
+    )
+    parser.add_argument(
+        "--protocol-illuminations",
+        action="store_true",
+        help="evaluate the 5 standard protocol scenarios (uniform, linear_gradient, vignette_shadow, low_high_gamma, specular_glare)",
     )
     parser.add_argument(
         "--false-alarm-threshold",
@@ -2035,12 +2269,14 @@ def main(argv: list[str] | None = None) -> int:
         dataset = load_dataset(
             source,
             manifest_path=args.manifest,
+            split=args.split,
             mask_mode=args.mask_mode,
         )
 
+        base_name = args.baseline_name or ("cli_baseline" if args.include_ablation else "baseline")
         specs = [
             make_baseline_segmenter(
-                name="baseline",
+                name=base_name,
                 block_size=args.block_size,
                 offset=args.offset,
                 kernel_size=args.kernel_size,
@@ -2055,9 +2291,19 @@ def main(argv: list[str] | None = None) -> int:
                     specs.append(ab_spec)
                     existing_names.add(ab_spec.name)
 
-        illuminations = (
-            list(ALL_ILLUMINATION_MODES) if args.all_illuminations else list(args.illumination)
-        )
+        if args.include_ksdd_calibrated:
+            ablation_mod = importlib.import_module("dinameo.ablation")
+            cal_cfg = ablation_mod.AblationConfig(**KSDD_VAL_CALIBRATED_PARAMS)
+            existing_names = {s.name for s in specs}
+            if "ksdd_val_calibrated" not in existing_names:
+                specs.extend(normalize_segmenters({"ksdd_val_calibrated": cal_cfg}))
+
+        if args.protocol_illuminations:
+            illuminations = list(PROTOCOL_ILLUMINATION_SCENARIOS)
+        elif args.all_illuminations:
+            illuminations = list(ALL_ILLUMINATION_MODES)
+        else:
+            illuminations = list(args.illumination)
 
         result = evaluate_dataset(
             dataset,

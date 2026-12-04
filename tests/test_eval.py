@@ -369,7 +369,7 @@ def test_micro_vs_macro_aggregation_across_unequal_defects(tmp_path: Path) -> No
 
 @pytest.mark.parametrize(
     "transform_name",
-    ["none", "uniform", "gradient", "shadow", "vignette", "gamma", "glare"],
+    list(eval_mod.SUPPORTED_ILLUMINATION_MODES),
 )
 def test_illumination_stress_transforms_preserve_shape_and_dtype(transform_name: str) -> None:
     bgr = np.full((64, 80, 3), 140, dtype=np.uint8)
@@ -567,3 +567,82 @@ def test_cli_python_m_dinameo_eval_and_error_exit_code(tmp_path: Path) -> None:
     # Error handling returns exit code 2
     bad_rc = eval_mod.main([str(tmp_path / "nonexistent_dir"), "--output-dir", str(tmp_path / "x")])
     assert bad_rc == 2
+
+
+def test_real_integration_cli_segment_defects_and_ablation_presets(tmp_path: Path) -> None:
+    ds_root = _make_synthetic_dataset(tmp_path / "int_ds", height=96, width=96)
+    sample_img_path = ds_root / "defective" / "images" / "sample_01.png"
+    sample_bgr = cv2.imread(str(sample_img_path), cv2.IMREAD_COLOR)
+
+    # 1. Verify cli.segment_defects exists natively and matches cli.process_image
+    direct_cli_mask = cli.segment_defects(sample_bgr)
+    proc_mask_path, _ = cli.process_image(sample_img_path, tmp_path / "proc_out")
+    proc_mask = cv2.imread(str(proc_mask_path), cv2.IMREAD_UNCHANGED)
+    assert np.array_equal(direct_cli_mask, proc_mask)
+
+    # 2. Verify discover_ablation_segmenters loads all 7 real PRESET_ABLATION_CONFIGS
+    real_specs = eval_mod.discover_ablation_segmenters()
+    assert {s.name for s in real_specs} == {
+        "raw_otsu",
+        "hist_eq_otsu",
+        "clahe_adaptive_gaussian",
+        "baseline_flatfield_zscore",
+        "homomorphic_fft_zscore",
+        "lab_bilateral_tophat",
+        "canny_morphology",
+    }
+    for spec in real_specs:
+        assert "segmentation" in spec.params
+
+    # 3. Verify CLI --include-ablation + --protocol-illuminations + multi-split manifest.json
+    split_manifest = {
+        "dataset_name": "synthetic_splits",
+        "splits": {
+            "val": {
+                "defective": [
+                    {
+                        "id": "v_def_01",
+                        "image": "defective/images/sample_01.png",
+                        "mask": "defective/masks/sample_01.png",
+                    }
+                ],
+                "good": [{"id": "v_good_01", "image": "good/images/good_01.png"}],
+            },
+            "test": {
+                "defective": [
+                    {
+                        "id": "t_def_02",
+                        "image": "defective/images/sample_02.png",
+                        "mask": "defective/masks/sample_02_mask.png",
+                    }
+                ],
+                "good": [{"id": "t_good_02", "image": "good/images/good_02.png"}],
+            },
+        },
+    }
+    manifest_file = ds_root / "manifest.json"
+    manifest_file.write_text(json.dumps(split_manifest), encoding="utf-8")
+
+    out_val = tmp_path / "int_val_out"
+    rc = eval_mod.main(
+        [
+            "--manifest",
+            str(manifest_file),
+            "--split",
+            "val",
+            "--include-ablation",
+            "--include-ksdd-calibrated",
+            "--protocol-illuminations",
+            "--output-dir",
+            str(out_val),
+        ]
+    )
+    assert rc == 0
+    summary = json.loads((out_val / "eval_summary.json").read_text(encoding="utf-8"))
+    # 9 configs (cli_baseline + 7 presets + ksdd_val_calibrated) * 5 protocol illuminations = 45 scenarios
+    assert len(summary["scenarios"]) == 9 * 5
+    # Verify low_high_gamma ran symmetric pair (2x evaluations: 2 defective, 2 good)
+    lhg = summary["by_scenario"]["cli_baseline__low_high_gamma"]
+    assert lhg["num_defective"] == 2
+    assert lhg["num_good"] == 2
+    assert lhg["params"]["illumination_params"]["gamma_pair"] == [0.5, 2.0]

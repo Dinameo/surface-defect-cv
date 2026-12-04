@@ -28,6 +28,19 @@ dinameo product.png --polarity bright --block-size 41 --offset 4 --kernel-size 5
 
 For an input named `product.png`, the command writes `product_mask.png`, a single-channel binary mask with values 0 and 255, and `product_overlay.png`, the original color image with selected pixels highlighted in green. Both files are staged before publication. Existing outputs are not replaced: each staged file is published with a no-replace hard link. The pair is not published atomically, and a failed second link or process termination between links can leave one output behind. The source image is never used as an output path.
 
+## Ablation & Quantitative Evaluation
+
+Dinameo also provides a modular 5-stage classical pipeline spanning six digital image processing topics (`dinameo.ablation`) and a quantitative evaluation harness with controlled illumination stress tests (`dinameo.eval`):
+
+```text
+python -m dinameo.eval --manifest data/real_subset/manifest.json --split val --mask-mode strict --include-ablation --protocol-illuminations --output-dir outputs/eval_val
+```
+
+- `dinameo.ablation`: configurable color channels (`gray`, `hsv_v`, `hsv_s`, `lab_l`), illumination/shading normalization (`none`, `hist_eq`, `clahe`, `division_flatfield`, `tophat_blackhat`, `homomorphic_fft`), spatial denoising (`none`, `gaussian`, `median`, `bilateral`), segmentation (`otsu`, `adaptive_mean`, `adaptive_gaussian`, `zscore_local`, `canny_closed`), morphological refinement with 8-connected component area filtering, and seven `PRESET_ABLATION_CONFIGS`.
+- `dinameo.eval`: evaluates `cli_baseline` (`dinameo.cli.segment_defects`) and ablation configurations across `defective` (micro/macro Pixel IoU, Dice/F1, Precision, Recall) and `good` (False Positive Pixel Rate, False Alarm Rate) splits plus latency (`mean`/`p95` ms/image) under nominal and stress lighting (`uniform`, `linear_gradient`, `vignette_shadow`, `low_high_gamma`, `specular_glare`). Writes `eval_summary.json`, `eval_per_image.csv`, `eval_report.md`, and `contact_sheet.png`.
+
+See `docs/real_dataset_evaluation.md` for empirical benchmark results and failure-mode analysis on the KolektorSDD industrial commutator subset.
+
 ## Limits
 
-This is a segmentation baseline, not a defect classifier or a validated inspection system. It can select texture, edges, shadows, glare, and noise along with defects; it may miss defects whose local contrast is weak or unlike the selected polarity. The Gaussian illumination estimate and fixed neighborhood may not suit all image sizes or lighting patterns. Results need visual review and later evaluation against representative labeled images, which are outside this milestone.
+These are classical single-image segmentation pipelines, not trained defect classifiers or validated production inspection systems. Global and fixed-offset methods can select coarse surface grain, edges, shadows, glare halos, and noise along with defects, while saturated specular glare (`I = 255`) destroys underlying reflectance contrast. Results require domain-calibrated area/variance thresholds and visual review against labeled inspection data.
